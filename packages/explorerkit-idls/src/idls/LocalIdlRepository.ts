@@ -42,6 +42,7 @@ import {
   TokenMetadataV1120IDL,
   TokenMetadataV1130IDL,
 } from "./shank/others/token-metadata";
+import { ToroProtocolLiveIDL, ToroProtocolNamedIDL } from "./anchor";
 
 export type IdlTypes = ShankIdl | AnchorIdl | AnchorV1Idl | string;
 
@@ -104,6 +105,8 @@ export const IdlRepository = new Map<string, Map<number, IdlTypes> | null>([
   ["SysvarStakeHistory1111111111111111111111111", new Map([[0, StakeHistoryIDL]])],
   ["MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr", new Map([[0, MemoKinobiTree]])],
   ["Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo", new Map([[0, MemoKinobiTree]])],
+  ["toroWtvp7DNVwSBp3RiYf3g8yydrmRUgmmvfHkwBbqG", new Map([[0, ToroProtocolNamedIDL]])],
+  ["62sN5ruWpmEssLxmfwgvEPpsE9oAcUAhJgtWeDdNahHP", new Map([[0, ToroProtocolLiveIDL]])],
 ]);
 
 /**

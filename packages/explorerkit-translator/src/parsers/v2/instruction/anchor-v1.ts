@@ -7,6 +7,54 @@ import { InstructionParserInterface } from "../../../interfaces";
 import { IdlItem } from "../../../types/IdlItem";
 import { ParserOutput, ParserType } from "../../../types/Parsers";
 
+type InstructionLayout = {
+  discriminator: number[] | Uint8Array;
+  layout: {
+    decode: (data: Buffer) => Record<string, unknown>;
+  };
+};
+
+const decodeInstructionByIdlDiscriminator = (
+  idl: AnchorIdl,
+  instructionsLayout: BorshInstructionCoder,
+  ixBuffer: Uint8Array
+): { name: string; data: Record<string, unknown> } | null => {
+  const layouts = (instructionsLayout as unknown as { ixLayouts: Map<string, InstructionLayout> }).ixLayouts;
+  let bestMatch: { name: string; discriminator: Buffer; layout: InstructionLayout["layout"] } | null = null;
+  let tied = false;
+
+  for (const instruction of idl.instructions) {
+    const entry = layouts.get(instruction.name);
+    if (!entry) {
+      continue;
+    }
+
+    const discriminator = Buffer.from(entry.discriminator ?? instruction.discriminator ?? []);
+    if (discriminator.length === 0 || ixBuffer.length < discriminator.length) {
+      continue;
+    }
+    if (!Buffer.from(ixBuffer.subarray(0, discriminator.length)).equals(discriminator)) {
+      continue;
+    }
+
+    if (!bestMatch || discriminator.length > bestMatch.discriminator.length) {
+      bestMatch = { name: instruction.name, discriminator, layout: entry.layout };
+      tied = false;
+    } else if (discriminator.length === bestMatch.discriminator.length) {
+      tied = true;
+    }
+  }
+
+  if (!bestMatch || tied) {
+    return null;
+  }
+
+  return {
+    name: bestMatch.name,
+    data: bestMatch.layout.decode(Buffer.from(ixBuffer.subarray(bestMatch.discriminator.length))),
+  };
+};
+
 export const createAnchorV1InstructionParser: (idlItem: IdlItem) => InstructionParserInterface = (idlItem: IdlItem) => {
   const idl = idlItem.idl as AnchorIdl;
   const instructionsLayout = new BorshInstructionCoder(idl);
@@ -39,7 +87,9 @@ export const createAnchorV1InstructionParser: (idlItem: IdlItem) => InstructionP
           };
         }
 
-        const decodedAnchorData = instructionsLayout.decode(instructionData, "base58");
+        const decodedAnchorData =
+          instructionsLayout.decode(instructionData, "base58") ??
+          decodeInstructionByIdlDiscriminator(idl, instructionsLayout, ixBuffer);
         if (decodedAnchorData) {
           const filteredIdlInstruction = idl.instructions.filter(
             (instruction) => instruction.name === decodedAnchorData.name
